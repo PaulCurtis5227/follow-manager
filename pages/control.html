@@ -43,6 +43,10 @@
                 <span class="quota-slots" id="quotaSlots"></span>
             </div>
             <div class="quota-bar"><div class="quota-fill" id="quotaFill"></div></div>
+            <label class="atlimit-check">
+                <input type="checkbox" id="atLimit"/>
+                <span>Zwift won't let me follow anyone new (I've hit the 5,000 limit)</span>
+            </label>
         </div>
         <div class="verify-inputs">
             <label>Zwift shows I'm following
@@ -51,7 +55,11 @@
             <label>Zwift shows my followers
                 <input type="number" id="expFollowers" min="0" step="1" placeholder="e.g. 5000"/>
             </label>
-            <span class="verify-hint">Read these from the Zwift app / zwift.com profile.</span>
+            <span class="verify-hint">Read these from the Zwift app / zwift.com profile, then Sync.</span>
+        </div>
+        <div class="sync-row">
+            <button class="fm-btn primary" id="btnSync" title="Wait for Sauce to finish syncing your follow lists to these counts">↻ Sync</button>
+            <span class="sync-status" id="syncStatus"></span>
         </div>
         <div class="verify-banner" id="verifyBanner"></div>
     </section>
@@ -107,6 +115,12 @@
         <summary>Settings</summary>
         <label>Delay between actions (ms) — higher is gentler on Zwift's rate limits
             <input type="number" id="throttleMs" min="0" max="10000" step="50" value="600"/>
+        </label>
+        <label>Send in batches of — Zwift only accepts a few new follows at a time (0 = off)
+            <input type="number" id="chunkSize" min="0" max="100" step="1" value="10"/>
+        </label>
+        <label>Pause between batches (ms) — waits this long after each batch
+            <input type="number" id="chunkDelayMs" min="0" max="60000" step="500" value="5000"/>
         </label>
         <label class="checkbox">
             <input type="checkbox" id="confirmBeforeRun" checked/> Confirm before each bulk action

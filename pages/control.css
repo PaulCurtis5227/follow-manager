@@ -160,6 +160,15 @@ input[type="number"]:focus, input[type="text"]:focus {
     transition: width 0.3s ease;
 }
 .quota-fill.warn { background: var(--fm-warn); }
+.atlimit-check {
+    display: flex;
+    align-items: center;
+    gap: 0.4em;
+    font-size: 0.85em;
+    color: var(--fm-dim);
+    cursor: pointer;
+}
+.atlimit-check input { cursor: pointer; }
 .verify-inputs {
     display: flex;
     flex-wrap: wrap;
@@ -175,6 +184,18 @@ input[type="number"]:focus, input[type="text"]:focus {
 }
 .verify-inputs input { width: 8em; }
 .verify-hint { font-size: 0.8em; color: var(--fm-dim); align-self: center; }
+.sync-row {
+    display: flex;
+    align-items: center;
+    gap: 0.7em;
+    margin-top: 0.7em;
+}
+.sync-status { font-size: 0.85em; color: var(--fm-dim); }
+.sync-status:empty { display: none; }
+.sync-status.syncing { color: var(--fm-accent); animation: fm-pulse 1.2s ease-in-out infinite; }
+.sync-status.matched { color: var(--fm-good); }
+.sync-status.stalled { color: var(--fm-warn); }
+@keyframes fm-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
 .verify-banner { margin-top: 0.7em; }
 .verify-banner:empty { display: none; }
 .verify-banner .warn-box {

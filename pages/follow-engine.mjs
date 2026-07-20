@@ -79,34 +79,50 @@ export function computeSets(following = [], followers = []) {
 
 /*
  * Verify enumerated list lengths against the user-supplied "expected" counts (read from the Zwift
- * app/website, since Sauce does not expose the true counts to mods). A positive `missing*` value
- * means Zwift reports more than the mod can see — the likely phantom/pending slots that still
- * consume the 5000 limit. Returns nulls where an expected value was not provided.
+ * app/website, since Sauce does not expose the true counts to mods).
+ *
+ * IMPORTANT: a `syncGap*` value (expected − enumerated) is NOT a phantom-slot count. Un-accepted
+ * follow requests ("phantoms") are invisible everywhere — they appear in NEITHER Sauce's enumerated
+ * list NOR the count Zwift shows you — so no arithmetic on those numbers can reveal them. A non-zero
+ * gap only means Sauce's cached list is out of sync with the count you entered.
+ *
+ * The only observable symptom of phantom slots is Zwift refusing new follows while your visible
+ * following count is under the cap. That can't be auto-detected, so the caller passes `atLimit`
+ * (a manual "Zwift won't let me follow anyone new" flag). When set, the hidden-slot count is
+ * derivable as `limit − effectiveFollowing`.
  *
  *   expectedFollowing / expectedFollowers — numbers or null/'' (not provided)
  *   followingLen / followersLen           — actual enumerated list lengths
+ *   atLimit                               — user confirms Zwift has hit the follow cap
  *   limit                                 — follow cap (default 5000)
  */
 export function verify({expectedFollowing, expectedFollowers, followingLen, followersLen,
-                        limit = ZWIFT_FOLLOW_LIMIT} = {}) {
+                        atLimit = false, limit = ZWIFT_FOLLOW_LIMIT} = {}) {
     const expFollowing = numOrNull(expectedFollowing);
     const expFollowers = numOrNull(expectedFollowers);
-    const missingFollowing = expFollowing == null ? null : expFollowing - followingLen;
-    const missingFollowers = expFollowers == null ? null : expFollowers - followersLen;
+    // Sync lag: how far Sauce's cached list trails the count you entered. NOT phantom slots.
+    const syncGapFollowing = expFollowing == null ? null : expFollowing - followingLen;
+    const syncGapFollowers = expFollowers == null ? null : expFollowers - followersLen;
     // Quota is best expressed against the authoritative (expected) following count when we have it,
     // else against what we can see.
     const effectiveFollowing = expFollowing != null ? expFollowing : followingLen;
+    // Hidden/phantom slots are only knowable once you've actually hit the cap: the difference
+    // between the cap and your visible following count is what pending requests are consuming.
+    const hiddenSlots = atLimit ? Math.max(0, limit - effectiveFollowing) : null;
     const slotsLeft = limit - effectiveFollowing;
     return {
         expectedFollowing: expFollowing,
         expectedFollowers: expFollowers,
-        missingFollowing,
-        missingFollowers,
-        hasFollowingDiscrepancy: missingFollowing != null && missingFollowing !== 0,
-        hasFollowersDiscrepancy: missingFollowers != null && missingFollowers !== 0,
+        syncGapFollowing,
+        syncGapFollowers,
+        hasFollowingSyncGap: syncGapFollowing != null && syncGapFollowing !== 0,
+        hasFollowersSyncGap: syncGapFollowers != null && syncGapFollowers !== 0,
         effectiveFollowing,
+        hiddenSlots,
         slotsLeft,
+        atLimit: !!atLimit,
         overLimit: effectiveFollowing > limit,
+        limit,
     };
 }
 
@@ -116,6 +132,65 @@ function numOrNull(v) {
     }
     const n = Number(v);
     return Number.isFinite(n) ? n : null;
+}
+
+/*
+ * Sync monitor — drives the explicit "wait for Sauce's cached lists to reach the counts you entered"
+ * flow. Sauce syncs the follow lists from Zwift on its own background schedule (no force-sync RPC),
+ * so a freshly-opened window often sees partial/empty lists. You feed the monitor observations
+ * (current cached list lengths + the current time) and it decides whether syncing is still in
+ * progress, has reached the target, or has stalled (stopped changing) long enough to give up.
+ *
+ * Pure + clock-injected (you pass `now`), so it's unit-testable headless with a fake clock — no
+ * timers or Date.now() inside.
+ *
+ *   expectedFollowing / expectedFollowers — the counts read from the Zwift app/website (the target).
+ *                                           null/'' means "no target for this field".
+ *   stallMs — give up after the cached lengths go this long without changing AND without matching.
+ *
+ * Returns an object with observe({followingLen, followersLen, now}) -> {status, ...}:
+ *   status 'matched'  — every provided target has been reached (cached length >= expected).
+ *          'stalled'  — cached lengths unchanged for >= stallMs and target not reached (give up).
+ *          'syncing'  — still climbing (or too soon to give up).
+ * Match is >= (reached-or-exceeded), not strict equality, so a slightly-low number you typed won't
+ * make sync stall forever if the cache overshoots. The first observe seeds the stall baseline; any
+ * change to either length resets it; a matched result short-circuits regardless of stall.
+ */
+export function createSyncMonitor({expectedFollowing, expectedFollowers, stallMs = 60000} = {}) {
+    const expF = numOrNull(expectedFollowing);
+    const expR = numOrNull(expectedFollowers);
+    let prevF = null;
+    let prevR = null;
+    let lastChangeAt = null;
+    return {
+        observe({followingLen, followersLen, now}) {
+            const changed = followingLen !== prevF || followersLen !== prevR;
+            if (lastChangeAt == null || changed) {
+                lastChangeAt = now;
+            }
+            prevF = followingLen;
+            prevR = followersLen;
+            const matchedFollowing = expF == null || followingLen >= expF;
+            const matchedFollowers = expR == null || followersLen >= expR;
+            const hasTarget = expF != null || expR != null;
+            const matched = hasTarget && matchedFollowing && matchedFollowers;
+            const sinceChangeMs = now - lastChangeAt;
+            const status = matched ? 'matched'
+                : (sinceChangeMs >= stallMs ? 'stalled' : 'syncing');
+            return {
+                status,
+                followingLen,
+                followersLen,
+                expectedFollowing: expF,
+                expectedFollowers: expR,
+                matchedFollowing,
+                matchedFollowers,
+                remainingFollowing: expF == null ? null : Math.max(0, expF - followingLen),
+                remainingFollowers: expR == null ? null : Math.max(0, expR - followersLen),
+                sinceChangeMs,
+            };
+        },
+    };
 }
 
 /*
@@ -138,19 +213,29 @@ const defaultSleep = ms => new Promise(resolve => setTimeout(resolve, ms));
  * parallel — respects Zwift rate limits). Errors on individual items are captured and do not abort
  * the run; an AbortSignal or a shouldStop() callback stops it cleanly between items.
  *
- *   ids      — array of athlete ids
- *   action   — async (id) => result   (e.g. id => rpc.setFollowing(id))
- *   delayMs  — throttle between items (default 600; no delay after the last item)
- *   signal   — optional AbortSignal
+ * CHUNKING: Zwift only accepts a limited number of new follows at a time before it starts silently
+ * dropping them, so items can be sent in fixed-size chunks with a longer pause between chunks.
+ * When `chunkSize > 0`, after every `chunkSize` items (and only if more remain) the runner waits
+ * `chunkDelayMs` instead of the per-item `delayMs`. e.g. chunkSize:10, chunkDelayMs:5000 → send 10,
+ * pause 5s, repeat. Set chunkSize:0 to disable chunking (plain per-item throttle).
+ *
+ *   ids        — array of athlete ids
+ *   action     — async (id) => result   (e.g. id => rpc.setFollowing(id))
+ *   delayMs    — throttle between items within a chunk (default 600; none after the last item)
+ *   chunkSize  — items per chunk before a longer pause (default 0 = no chunking)
+ *   chunkDelayMs — pause between chunks in ms (default 0)
+ *   signal     — optional AbortSignal
  *   shouldStop — optional () => boolean, checked before each item
  *   onProgress — optional ({done,total,ok,failed,id}) => void, called after each item
- *   sleep    — injectable delay fn (for tests)
+ *   onChunkPause — optional ({done,total,remaining,delayMs}) => void, called before each chunk pause
+ *   sleep      — injectable delay fn (for tests)
  *
  * Returns {ok, failed, done, total, aborted, errors:[{id,message}], requested:[ids]} where
  * `requested` collects ids whose action returned {followRequest:true} (pending, still cancellable).
  */
-export async function runBatch(ids = [], action, {delayMs = 600, signal, shouldStop,
-                                                  onProgress, sleep = defaultSleep} = {}) {
+export async function runBatch(ids = [], action, {delayMs = 600, chunkSize = 0, chunkDelayMs = 0,
+                                                  signal, shouldStop, onProgress, onChunkPause,
+                                                  sleep = defaultSleep} = {}) {
     const total = ids.length;
     const result = {ok: 0, failed: 0, done: 0, total, aborted: false, errors: [], requested: []};
     for (let i = 0; i < ids.length; i++) {
@@ -173,7 +258,17 @@ export async function runBatch(ids = [], action, {delayMs = 600, signal, shouldS
         if (onProgress) {
             onProgress({done: result.done, total, ok: result.ok, failed: result.failed, id});
         }
-        if (i < ids.length - 1 && delayMs > 0) {
+        if (i >= ids.length - 1) {
+            continue;                             // no delay after the last item
+        }
+        const atChunkBoundary = chunkSize > 0 && result.done % chunkSize === 0;
+        if (atChunkBoundary && chunkDelayMs > 0) {
+            if (onChunkPause) {
+                onChunkPause({done: result.done, total, remaining: total - result.done,
+                              delayMs: chunkDelayMs});
+            }
+            await sleep(chunkDelayMs);
+        } else if (delayMs > 0) {
             await sleep(delayMs);
         }
     }
