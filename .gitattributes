@@ -1,2 +1,10 @@
 # Keep local agent guidance out of `git archive` release zips even if it ever gets tracked again.
 CLAUDE.md export-ignore
+# Dev tooling stays out of the release zip (npm run package = git archive HEAD): riders get only the mod (0.2.0)
+scripts/ export-ignore
+test/ export-ignore
+package.json export-ignore
+package-lock.json export-ignore
+.gitignore export-ignore
+.gitattributes export-ignore
+.idea/ export-ignore
