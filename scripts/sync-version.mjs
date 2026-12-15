@@ -33,9 +33,18 @@ if (manifest.version === pkg.version) {
     console.log(`sync-version: manifest.json ${from} -> ${pkg.version}`);
 }
 
+// The version the window shows (0.2.0: it showed Sauce's, from rpc.getVersion)
+const controlPath = path.join(repoRoot, 'pages', 'control.mjs');
+const control = fs.readFileSync(controlPath, 'utf8');
+const nextControl = control.replace(/export const VERSION = '[^']*'/, `export const VERSION = '${pkg.version}'`);
+if (nextControl !== control) {
+    fs.writeFileSync(controlPath, nextControl);
+    console.log(`sync-version: pages/control.mjs VERSION -> ${pkg.version}`);
+}
+
 // Stage the manifest so `npm version` folds it into its commit. Harmless if unchanged.
 try {
-    execFileSync('git', ['add', manifestPath], {cwd: repoRoot, stdio: 'inherit'});
+    execFileSync('git', ['add', manifestPath, controlPath], {cwd: repoRoot, stdio: 'inherit'});
 } catch (e) {
     console.warn('sync-version: could not `git add` manifest.json (not a git checkout?):', e.message);
 }

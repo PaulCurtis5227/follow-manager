@@ -20,14 +20,22 @@
     --fm-warn-bg: #3a1e22;
 }
 
+/* 0.2.0: a frameless window (Sauce's title bar on top) is see-through unless the page paints it */
 html, body {
     height: 100%;
     margin: 0;
+    background: var(--fm-bg);
+}
+
+body {
+    display: flex;
+    flex-direction: column;
 }
 
 .fm-control {
     box-sizing: border-box;
-    height: 100vh;
+    flex: 1;
+    min-height: 0;
     overflow-y: auto;            /* scroll on the app container, not body */
     padding: 0.8em 1em 2em;
     background: var(--fm-bg);
@@ -301,29 +309,19 @@ input[type="number"]:focus, input[type="text"]:focus {
 }
 .progress-text { margin-top: 0.4em; font-size: 0.85em; color: var(--fm-dim); }
 
-/* Settings + log */
-.fm-settings, .fm-log-wrap {
+/* Activity log */
+.fm-log-wrap {
     background: var(--fm-panel);
     border: 1px solid var(--fm-line);
     border-radius: 8px;
     padding: 0.5em 0.9em;
     margin-bottom: 0.8em;
 }
-.fm-settings summary, .fm-log-wrap summary {
+.fm-log-wrap summary {
     cursor: pointer;
     font-weight: 600;
     padding: 0.2em 0;
 }
-.fm-settings label {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25em;
-    margin: 0.6em 0;
-    font-size: 0.9em;
-    color: var(--fm-dim);
-}
-.fm-settings label.checkbox { flex-direction: row; align-items: center; gap: 0.4em; }
-.fm-settings input[type="number"] { width: 8em; }
 .fm-log {
     list-style: none;
     margin: 0.4em 0 0;

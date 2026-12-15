@@ -20,7 +20,27 @@ Manager helps you:
 > Following and unfollowing act on your **real Zwift account** through Sauce's authenticated session.
 > Bulk actions are throttled and always ask for confirmation, but they are still real. Start small.
 
+## Before you act: let the numbers match
+
+When Sauce connects to Zwift it loads your follow lists **in the background, a page at a time**, which takes from a
+few seconds to several minutes for big lists. Until it's done, the lists the mod sees are **incomplete**, and acting
+on them goes wrong: someone who does follow you back can show up as "doesn't follow you back" (and get unfollowed),
+and someone you already follow can show up under "follow back". So:
+
+1. Look up your own **Following** and **Followers** numbers in the Zwift Companion app or on your zwift.com profile.
+2. Type them into **Zwift shows I'm following** and **Zwift shows my followers**.
+3. Press **Sync** and wait. The line under it counts up ("Syncing… following 3,120 / 4,987 · followers …").
+4. Act only once it says **✓ Synced**: both lists have reached your numbers, and the follow-back and prune lists
+   unlock.
+
+If Sauce stops loading for 60 seconds before reaching your numbers, Sync gives up and says **⚠ Sync gave up**, with
+the counts it got. The lists then work but may be missing people: press **Sync again** rather than prune from a
+partial list.
+
 ## What it shows
+
+Right-click the window (on the "By Paul Curtis" line at the top) to show Sauce's title bar: drag the window by
+it, minimize or close it. Right-click again to hide it.
 
 The Control window has three parts:
 
@@ -42,9 +62,8 @@ The Control window has three parts:
 Both bulk actions run **sequentially** to respect Zwift's rate limits, show a live progress bar, and
 can be **Stopped** mid-run. Because Zwift only accepts a handful of new follows at a time before it
 silently drops the rest, actions are sent in **batches** (default **10**) with a **pause between
-batches** (default **5 s**) — send 10, wait, send the next 10. Batch size, the between-batch pause,
-and the small per-action delay are all configurable in **Settings** (set batch size to 0 to disable
-batching).
+batches** (**5 s**) — send 10, wait, send the next 10, with a short pause (0.6 s) between single
+actions. Every bulk action asks you to confirm first.
 
 ### About the counts
 
@@ -72,7 +91,11 @@ Sauce loads mods as unpacked folders inside its **SauceMods** directory.
 1. Download `follow-manager-vX.Y.Z.zip` from the [Releases](../../releases) page.
 2. In Sauce, open **Settings → Mods** and use **Open mods folder**.
 3. Unzip so you get a `follow-manager/` folder inside SauceMods.
-4. Restart Sauce and enable **Follow Manager** in **Settings → Mods**.
+4. Quit Sauce completely (from the system tray or menu bar), start it again, and enable
+   **Follow Manager** in **Settings → Mods**.
+5. In **Settings → Windows**, under **Add new window**, add **Follow Manager — Control**.
+
+To update: quit Sauce, replace the `follow-manager/` folder with the new one, and start Sauce again.
 
 ### From source (developers)
 

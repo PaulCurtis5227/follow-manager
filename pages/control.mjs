@@ -16,7 +16,11 @@ import * as Common from '/pages/src/common.mjs';
 import {computeSets, verify, selectForRemoval, runBatch, createSyncMonitor,
     ZWIFT_FOLLOW_LIMIT} from './follow-engine.mjs';
 
-Common.enableSentry && Common.enableSentry();
+// 0.2.0: no Sentry error logging: Sauce refuses it for mods ("Please don't use sentry error logging in a mod")
+export const VERSION = '0.2.0';   // the mod's own (rpc.getVersion is Sauce's); test/version.test.mjs keeps it = manifest
+
+// 0.2.0 (the user: "I don't think we need a settings for it"): the batch pacing is fixed, and bulk actions always ask
+export const BATCH = {delayMs: 600, chunkSize: 10, chunkDelayMs: 5000};
 
 const MAX_RENDER = 800;          // cap DOM rows; batches still act on the full set
 const BLANK_AVATAR = '/pages/images/blankavatar.png';
@@ -24,10 +28,6 @@ const SYNC_POLL_MS = 2000;       // how often to re-read Sauce's cached lists wh
 const SYNC_STALL_MS = 60000;     // give up if the cached lists go this long unchanged w/o matching
 
 const SETTINGS_DEFAULTS = {
-    throttleMs: 600,
-    chunkSize: 10,
-    chunkDelayMs: 5000,
-    confirmBeforeRun: true,
     expectedFollowing: '',
     expectedFollowers: '',
     atLimit: false,
@@ -38,7 +38,7 @@ const SETTINGS_DEFAULTS = {
 const settings = Common.settingsStore.get(null, SETTINGS_DEFAULTS);
 // get(null, def) only seeds `def` when NOTHING was ever saved for this window; once any setting is
 // persisted it returns the stored blob verbatim, without merging in keys added in later versions.
-// Backfill those so new settings (chunkSize/chunkDelayMs) aren't left undefined -> read as 0 -> off.
+// Backfill those so keys added later aren't left undefined.
 for (const [k, v] of Object.entries(SETTINGS_DEFAULTS)) {
     if (settings[k] === undefined) {
         settings[k] = v;
@@ -400,9 +400,7 @@ function onChunkPause(p) {
 // Common runBatch options for both bulk actions: per-item throttle + chunked pauses + abort.
 function batchOpts() {
     return {
-        delayMs: Number(settings.throttleMs) || 0,
-        chunkSize: Math.max(0, Math.floor(Number(settings.chunkSize) || 0)),
-        chunkDelayMs: Number(settings.chunkDelayMs) || 0,
+        ...BATCH,
         signal: abortController.signal,
         onProgress: updateProgress,
         onChunkPause,
@@ -414,8 +412,7 @@ async function runFollowBack() {
         return;
     }
     const ids = followBackList.map(idOf);
-    if (settings.confirmBeforeRun &&
-        !window.confirm(`Follow ${ids.length} athlete(s)? This changes your real Zwift account.`)) {
+    if (!window.confirm(`Follow ${ids.length} athlete(s)? This changes your real Zwift account.`)) {
         return;
     }
     abortController = new AbortController();
@@ -439,8 +436,7 @@ async function runUnfollow() {
         return;
     }
     const ids = pruneSelected.map(idOf);
-    if (settings.confirmBeforeRun &&
-        !window.confirm(`Unfollow ${ids.length} athlete(s)? This changes your real Zwift account.`)) {
+    if (!window.confirm(`Unfollow ${ids.length} athlete(s)? This changes your real Zwift account.`)) {
         return;
     }
     abortController = new AbortController();
@@ -515,13 +511,12 @@ export async function main() {
         'expFollowing', 'expFollowers', 'atLimit', 'btnSync', 'syncStatus', 'verifyBanner', 'summary',
         'progressBox', 'progressLabel', 'progressFill', 'progressText', 'btnStop', 'fbNote',
         'btnFollowAll', 'followBackList', 'fbOverflow', 'prNote', 'pruneTarget', 'pruneAll',
-        'prunePoolAll', 'btnUnfollow', 'pruneList', 'prOverflow', 'throttleMs', 'chunkSize',
-        'chunkDelayMs', 'confirmBeforeRun', 'log']) {
+        'prunePoolAll', 'btnUnfollow', 'pruneList', 'prOverflow', 'log']) {
         el[id] = document.getElementById(id);
     }
     el.quotaLimit.textContent = ZWIFT_FOLLOW_LIMIT;
 
-    Common.rpc.getVersion().then(v => { el.appVersion.textContent = v ? `v${v}` : ''; }).catch(() => {});
+    el.appVersion.textContent = `v${VERSION}`;
 
     // Bindings. The expected counts are the sync target, so re-render the sync status too (the Sync
     // button enables once at least one is entered).
@@ -529,13 +524,9 @@ export async function main() {
     bindNumber(el.expFollowing, 'expectedFollowing', onExpectedChange);
     bindNumber(el.expFollowers, 'expectedFollowers', onExpectedChange);
     bindCheckbox(el.atLimit, 'atLimit', renderVerify);
-    bindNumber(el.throttleMs, 'throttleMs');
-    bindNumber(el.chunkSize, 'chunkSize');
-    bindNumber(el.chunkDelayMs, 'chunkDelayMs');
     bindNumber(el.pruneTarget, 'pruneTarget', () => { recomputePruneSelection(); renderPrune(); });
     bindCheckbox(el.pruneAll, 'pruneAll', () => { recomputePruneSelection(); renderPrune(); });
     bindCheckbox(el.prunePoolAll, 'prunePoolAll', () => { rebuildDerived(); renderPrune(); });
-    bindCheckbox(el.confirmBeforeRun, 'confirmBeforeRun');
 
     // Buttons
     el.btnRefresh.addEventListener('click', loadAndRender);

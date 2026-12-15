@@ -24,12 +24,23 @@
     </script>
 </head>
 <body>
+<!-- Sauce's standard mod title bar (0.2.0): hidden until you right-click the window, as in the other mods; then drag, minimize, close -->
+<div id="titlebar">
+    <header>
+        <div class="logo"><img src="/pages/images/icon128.png"/></div>
+        <div class="title">Follow Manager</div>
+        <div class="filler"></div>
+        <div class="buttons">
+            <div title="Minimize" class="button minimize electron-only"><ms>minimize</ms></div>
+            <div title="Close this window" class="button close electron-only"><ms>close</ms></div>
+        </div>
+    </header>
+</div>
 <div id="fm" class="fm-control">
 
     <header class="fm-header">
         <div class="title-block">
-            <div class="title">👥 Follow Manager <span class="version" id="appVersion"></span></div>
-            <div class="byline">By Paul Curtis</div>
+            <div class="byline">By Paul Curtis <span class="version" id="appVersion"></span></div>
         </div>
         <button class="fm-btn" id="btnRefresh" title="Re-read your follow lists from Sauce">↻ Refresh</button>
     </header>
@@ -109,23 +120,6 @@
         <ul class="fm-list" id="pruneList"></ul>
         <div class="list-overflow" id="prOverflow"></div>
     </section>
-
-    <!-- Settings -->
-    <details class="fm-settings">
-        <summary>Settings</summary>
-        <label>Delay between actions (ms) — higher is gentler on Zwift's rate limits
-            <input type="number" id="throttleMs" min="0" max="10000" step="50" value="600"/>
-        </label>
-        <label>Send in batches of — Zwift only accepts a few new follows at a time (0 = off)
-            <input type="number" id="chunkSize" min="0" max="100" step="1" value="10"/>
-        </label>
-        <label>Pause between batches (ms) — waits this long after each batch
-            <input type="number" id="chunkDelayMs" min="0" max="60000" step="500" value="5000"/>
-        </label>
-        <label class="checkbox">
-            <input type="checkbox" id="confirmBeforeRun" checked/> Confirm before each bulk action
-        </label>
-    </details>
 
     <!-- Activity log -->
     <details class="fm-log-wrap" open>
