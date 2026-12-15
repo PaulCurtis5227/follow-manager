@@ -461,6 +461,12 @@ function finishRun(verb, result) {
         msg += ` ${result.requested.length} became pending follow-request(s).`;
     }
     log(msg, cls);
+    // 0.2.0 (the user: "The adds don't resolve quickly, presumably because those riders need to acknowledge the
+    // request"): say so after every follow run, flagged requests or not
+    if (verb === 'Followed' && result.ok) {
+        log('Follows can wait for the rider to accept: your Following number in Zwift, and these lists after a ' +
+            'Sync, change only once they do.', 'info');
+    }
     for (const e of result.errors.slice(0, 10)) {
         log(`  failed ${e.id}: ${e.message}`, 'err');
     }

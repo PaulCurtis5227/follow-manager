@@ -55,6 +55,10 @@ The Control window has three parts:
    requests (`5,000 − visible following`). It **warns but never blocks** you.
 2. **Follow back your followers.** A scrollable list of everyone who follows you that you don't
    follow back. Remove anyone you don't want with the ✕, then **Follow all**.
+   **Follows don't resolve right away:** a rider who approves their followers gets a request, and
+   until they accept it your Following number in Zwift (and the lists here after a Sync) doesn't
+   change, so right after a follow-back run it can look like it did less than it did.
+   Unfollows go through at once.
 3. **Prune your following.** By default this lists the people you follow who *don't* follow you back
    (toggle to include everyone). Set **how many to remove** (or Select all), fine-tune the list with
    ✕, then **Unfollow selected**.
@@ -96,6 +100,10 @@ Sauce loads mods as unpacked folders inside its **SauceMods** directory.
 5. In **Settings → Windows**, under **Add new window**, add **Follow Manager — Control**.
 
 To update: quit Sauce, replace the `follow-manager/` folder with the new one, and start Sauce again.
+
+**Updating from 0.1.0:** 0.2.0 changed the window from a Windows-framed window to Sauce's standard mod window, but
+Sauce keeps each window's frame setting from when you added it. So after updating, in **Settings → Windows** remove
+**Follow Manager — Control** and add it again under **Add new window**.
 
 ### From source (developers)
 
