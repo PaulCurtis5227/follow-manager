@@ -101,6 +101,8 @@ Sauce loads mods as unpacked folders inside its **SauceMods** directory.
 
 To update: quit Sauce, replace the `follow-manager/` folder with the new one, and start Sauce again.
 
+What's new in each release, and in our other mods: [caffecter.com/news.html](https://www.caffecter.com/news.html).
+
 **Updating from 0.1.0:** 0.2.0 changed the window from a Windows-framed window to Sauce's standard mod window, but
 Sauce keeps each window's frame setting from when you added it. So after updating, in **Settings → Windows** remove
 **Follow Manager — Control** and add it again under **Add new window**.
